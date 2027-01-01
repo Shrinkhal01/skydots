@@ -31,11 +31,12 @@ class Detector:
         self.input_name = model_input.name
         self.input_size = model_input.shape[2]
         self.cells, self.strides = make_grid(self.input_size)
+        self.columns = class_columns(self.session.get_outputs()[0].shape[2] - 5)
         self.last_times = {}
 
     def detect(self, image_bgr, score_limit):
         """Find objects of our six classes, in photo pixels, cut at the photo border."""
-        found = self._run(image_bgr, score_limit, our_coco_classes())
+        found = self._run(image_bgr, score_limit, self.columns)
         height, width = image_bgr.shape[:2]
         return clip_to_photo(found, width, height)
 
@@ -43,19 +44,23 @@ class Detector:
         """Find objects of all 80 COCO classes, not cut. Used to check the model."""
         return self._run(image_bgr, score_limit, list(range(80)))
 
-    def _run(self, image_bgr, score_limit, coco_classes):
+    def ask_network(self, network_input):
+        """Return the answer of the network: one row for each cell."""
+        return self.session.run(None, {self.input_name: network_input})[0][0]
+
+    def _run(self, image_bgr, score_limit, columns):
         """Prepare the photo, run the network, decode its answer, and time the three steps."""
         start = time.perf_counter()
         canvas, ratio = letterbox(image_bgr, self.input_size, self.resize_method)
         network_input = to_network_input(canvas)
 
         prepared = time.perf_counter()
-        rows = self.session.run(None, {self.input_name: network_input})[0][0]
+        rows = self.ask_network(network_input)
 
         answered = time.perf_counter()
         boxes = decode(rows[:, 0:4], self.cells, self.strides) / ratio
         objectness = rows[:, 4:5]
-        class_probability = rows[:, 5:][:, coco_classes]
+        class_probability = rows[:, 5:][:, columns]
         found = pick(boxes, objectness * class_probability, score_limit)
         decoded = time.perf_counter()
 
@@ -65,6 +70,13 @@ class Detector:
             "decode": (decoded - answered) * 1000,
         }
         return found
+
+
+def class_columns(class_count):
+    """Where our six classes stand in the answer. A COCO model knows 80 classes, our own model only six."""
+    if class_count == len(CLASS_NAMES):
+        return list(range(class_count))
+    return our_coco_classes()
 
 
 def our_coco_classes():

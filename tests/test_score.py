@@ -4,6 +4,7 @@ import pytest
 from skydots.score import (
     average_precision,
     bootstrap_ci,
+    bootstrap_mean,
     evaluate,
     match_photo,
     paired_bootstrap,
@@ -357,3 +358,38 @@ def test_paired_bootstrap_uses_the_same_photos_for_both_methods():
     fast = paired_bootstrap(dets_a, dets_b, truths, rounds=40, seed=3)
     assert fast["low"] == pytest.approx(np.percentile(slow, 2.5))
     assert fast["high"] == pytest.approx(np.percentile(slow, 97.5))
+
+
+# ---------- mean of something per object ----------
+
+def test_bootstrap_mean_gives_the_plain_mean():
+    result = bootstrap_mean([1, 0, 1, 1], photo=[0, 0, 1, 2], photo_count=3)
+    assert result["value"] == 0.75
+    assert result["low"] <= 0.75 <= result["high"]
+
+
+def test_bootstrap_mean_has_no_width_when_all_objects_are_equal():
+    result = bootstrap_mean([1, 1, 1], photo=[0, 1, 2], photo_count=3)
+    assert (result["value"], result["low"], result["high"]) == (1.0, 1.0, 1.0)
+
+
+def test_bootstrap_mean_draws_photos_and_not_objects():
+    # 100 objects in 2 photos. All objects of one photo agree, so there are only 2 independent facts.
+    photo = np.repeat([0, 1], 50)
+    result = bootstrap_mean(photo == 0, photo, photo_count=2)
+    assert result["low"] == 0.0
+    assert result["high"] == 1.0
+
+
+def test_bootstrap_mean_of_nothing_is_none():
+    assert bootstrap_mean([], photo=[], photo_count=3) == {"value": None, "low": None, "high": None}
+
+
+def test_paired_bootstrap_can_use_another_truth_for_the_second_method():
+    photos = 4
+    found = [det([(0, 0, 10, 10, 0.9, 2)]) for _ in range(photos)]
+    two_cars = [truth([(0, 0, 10, 10, 2), (50, 50, 60, 60, 2)]) for _ in range(photos)]
+    one_car = [truth([(0, 0, 10, 10, 2)]) for _ in range(photos)]
+    result = paired_bootstrap(found, found, two_cars, rounds=20, truths_b=one_car)
+    # Half of the cars found: 51 of the 101 recall points. All found: 101 of 101.
+    assert result["difference"] == pytest.approx(1 - 51 / 101)

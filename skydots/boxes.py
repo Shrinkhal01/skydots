@@ -35,6 +35,11 @@ def nms(boxes, scores, labels, iou_limit):
     return np.array(kept, dtype=np.int64)
 
 
+def sizes(boxes):
+    """Size of each box in pixels: the side of a square with the same area."""
+    return np.sqrt(_area(boxes))
+
+
 def _as_boxes(boxes):
     """Any list of boxes as an array of shape (n, 4) with exact numbers."""
     return np.asarray(boxes, dtype=np.float64).reshape(-1, 4)

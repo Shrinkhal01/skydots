@@ -61,6 +61,15 @@ def test_sliced_looks_at_the_whole_photo_and_at_unscaled_tiles():
     assert detector.seen_shapes == [(100, 180), (100, 100), (100, 100)]
 
 
+def test_zoom_2_cuts_tiles_of_half_the_size():
+    detector = WhiteDetector()
+    found, tile_count = sliced(detector, photo_with_square(), 0.05, zoom=2)
+    # Tiles of 50 with overlap 10, so a step of 40. Across: 0, 40, 80, 120, 130. Down: 0, 40, 50.
+    assert tile_count == 15
+    assert detector.seen_shapes[1:] == [(50, 50)] * 15
+    assert found["boxes"].tolist() == [[120, 30, 130, 40]]
+
+
 def test_object_in_two_tiles_is_counted_once():
     photo = np.zeros((100, 180, 3), dtype=np.uint8)
     photo[30:40, 85:95] = 255

@@ -39,6 +39,17 @@ SkyDots answers one question with measured numbers:
 | 5. Serve | a small HTTP service in a container, non-root, systemd, limits | Linux, security |
 | 6. Show | demo, two-page report, the test-dev set opened once | communication |
 
+## What phase 2 changed in the plan for phase 3
+
+1. **Train on tiles at 1x and 2x.** Objects smaller than 8 pixels, as the network sees them, are never found.
+2. **Show bus, truck and motorcycle more often.** Wrong names cost most in the rare classes.
+3. **Measure "easy objects" after every run** (32 pixels or more, not hidden, alone). Before training the small model finds 71% of them.
+4. **Leave the removal of doubles alone.** A perfect one would win 0.1 points.
+
+5. **Leave out 297 training photos** that show the same place as a validation photo.
+
+Training runs on the college server with NVIDIA H200 GPUs: `scripts/train_on_server.sh`.
+
 ## Rules for the experiment
 
 - Phases 1 to 5 use the **validation** set only. The **test-dev** set is opened once, in phase 6.
@@ -66,19 +77,31 @@ The detectors were trained on COCO. Six classes exist in both worlds:
 
 A box is `[x1, y1, x2, y2]` in photo pixels (float). A list of n boxes is a NumPy array of shape (n, 4).
 Detections of one photo: a dict `{"boxes": (n,4) float32, "scores": (n,) float32, "labels": (n,) int64}`.
-Truth of one photo: a dict `{"boxes": (m,4) float32, "labels": (m,) int64, "ignore": (k,4) float32}`.
+Truth of one photo: a dict `{"boxes": (m,4) float32, "labels": (m,) int64, "occlusion": (m,) int64, "ignore": (k,4) float32}`.
+Occlusion is the mark of VisDrone: 0 = nothing hidden, 1 = up to half, 2 = more than half.
 Labels are 0..5 = person, bicycle, car, motorcycle, bus, truck (`skydots/classes.py`, `CLASS_NAMES`).
 
 | File | Functions |
 |---|---|
 | `skydots/boxes.py` | `iou_matrix(a, b)`, `inside_share(a, b)`, `nms(boxes, scores, labels, iou_limit)` -> kept indices, best score first |
 | `skydots/tiles.py` | `make_tiles(width, height, size, overlap)` -> list of `(x, y, w, h)`; `merge(whole, from_tiles, iou_limit, inside_limit)` -> detections |
-| `skydots/score.py` | `match_photo(det, truth, iou_limit)`; `average_precision(...)`; `evaluate(dets, truths)` -> AP50, AP50:95, per class, recall by size; `bootstrap_ci(...)`, `paired_bootstrap(...)` |
+| `skydots/score.py` | `match_photo(det, truth, iou_limit)`; `average_precision(...)`; `evaluate(dets, truths)` -> AP50, AP50:95, per class, recall by size; `bootstrap_ci(...)`, `paired_bootstrap(...)`, `bootstrap_mean(values, photo, photo_count)` |
+| `skydots/errors.py` | `sort_misses(det, truth)` -> one reason for each object; `sort_false_alarms(det, truth)` -> kind and target; `repair(det, truth, kind)`; `covered_share(boxes)`; `list_objects(dets, truths)` |
 | `skydots/visdrone.py` | `load_truth(folder)` -> `{photo name: truth}`; `photo_paths(folder)` |
 | `skydots/detector.py` | `Detector(onnx_path)`; `.detect(image_bgr, score_limit)` -> detections in photo pixels; `.input_size` |
-| `skydots/predict.py` | `one_pass(detector, image, ...)`, `sliced(detector, image, ...)` |
+| `skydots/predict.py` | `one_pass(detector, image, ...)`, `sliced(detector, image, ..., zoom=1)` |
 | `scripts/01_run.py` | runs one setting over all photos, saves detections and times |
 | `scripts/02_report.py` | reads them, writes `results/phase1.json` and `docs/PHASE_1.md` tables |
+| `scripts/04_why.py` | reason for every miss, value of each repair, crowds, easy objects |
+| `scripts/05_check_with_tide.py` | compares the repair values with the official TIDE tool |
+| `scripts/06_zoom.py` | scores enlarged tiles, by size in the photo and as the network sees it |
+| `scripts/07_pictures.py` | sheets of errors, they stay on your computer |
+| `scripts/08_figures.py` | the two charts of phase 2 |
+| `skydots/crops.py` | `make_crops(image, truth, size, looks, rare_first, rng)` -> list of (picture, boxes, labels) |
+| `skydots/network.py` | `build(name, weights)`; `compute_loss(model, images, targets)`; `TorchDetector`; `export_onnx(...)` |
+| `scripts/09_train.py` | trains and scores one run |
+| `scripts/10_compare.py` | compares all runs, writes `results/phase3.md` |
+| `scripts/train_on_server.sh` | the whole phase 3 with one command |
 
 ## Code style (the owner learns from this code)
 

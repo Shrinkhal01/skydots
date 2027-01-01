@@ -10,17 +10,20 @@ def one_pass(detector, image, score_limit):
     return detector.detect(image, score_limit)
 
 
-def sliced(detector, image, score_limit, overlap_share=0.2, rule="simple"):
+def sliced(detector, image, score_limit, overlap_share=0.2, rule="simple", zoom=1):
     """Find objects in the whole photo and in tiles, and join them. Return them and the number of tiles."""
-    whole, from_tiles, tile_count = look_twice(detector, image, score_limit, overlap_share)
+    whole, from_tiles, tile_count = look_twice(detector, image, score_limit, overlap_share, zoom)
     found = JOIN_RULES[rule](whole, from_tiles)
     return found, tile_count
 
 
-def look_twice(detector, image, score_limit, overlap_share=0.2):
-    """Run the detector on the whole photo and on tiles, and keep the two results apart."""
+def look_twice(detector, image, score_limit, overlap_share=0.2, zoom=1):
+    """Run the detector on the whole photo and on tiles, and keep the two results apart.
+
+    Zoom 2 cuts tiles of half the size. The detector enlarges them, so every object looks 2 times larger.
+    """
     height, width = image.shape[:2]
-    size = detector.input_size
+    size = detector.input_size // zoom
     overlap = int(size * overlap_share)
     tiles = make_tiles(width, height, size, overlap)
 

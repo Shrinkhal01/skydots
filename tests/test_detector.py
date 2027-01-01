@@ -8,10 +8,12 @@ import numpy as np
 import pytest
 
 from skydots.boxes import iou_matrix
-from skydots.detector import Detector, clip_to_photo, decode, letterbox, make_grid, pick
+from skydots.detector import Detector, class_columns, clip_to_photo, decode, letterbox, make_grid, pick
 
-MODEL = Path("/home/claude/data/yolox_nano.onnx")
-FIXTURE = Path("/home/claude/shrinkhal-portfolio-base/tests/fixtures/darkroom")
+ROOT = Path(__file__).resolve().parent.parent
+MODEL = ROOT / "models/yolox_nano.onnx"  # from scripts/get_data.sh
+# The reference photo lives in another repository, next to this one.
+FIXTURE = ROOT.parent / "shrinkhal-portfolio-base/tests/fixtures/darkroom"
 
 needs_model = pytest.mark.skipif(not MODEL.exists(), reason="the model file is missing")
 needs_fixture = pytest.mark.skipif(not FIXTURE.exists(), reason="the reference photo is missing")
@@ -34,6 +36,11 @@ def test_grid_has_one_cell_for_each_row_of_the_model():
     assert strides[0] == 8
     assert strides[52 * 52] == 16
     assert strides[-1] == 32
+
+
+def test_a_coco_model_and_our_own_model_use_different_columns():
+    assert class_columns(80) == [0, 1, 2, 3, 5, 7]  # COCO has its own order and 74 more classes
+    assert class_columns(6) == [0, 1, 2, 3, 4, 5]
 
 
 def test_decode_one_row_by_hand():

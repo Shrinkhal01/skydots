@@ -5,3 +5,6 @@ __pycache__/
 data/
 models/
 results/raw/
+results/pictures/
+third_party/
+.venv-train/
