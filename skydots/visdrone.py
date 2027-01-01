@@ -12,6 +12,16 @@ def photo_paths(folder):
     return sorted(Path(folder, "images").glob("*.jpg"))
 
 
+def without_places_of(names, other_names):
+    """Leave out photos of a place that appears in the other list, too.
+
+    The first 7 digits of a VisDrone name are the place: 0000072_00137_d_0000002 shows place 0000072.
+    24 places appear both in training and in validation. Training on them would be cheating.
+    """
+    known_places = {name[:7] for name in other_names}
+    return [name for name in names if name[:7] not in known_places]
+
+
 def load_truth(folder):
     """Read all files in folder/annotations into {photo name: truth}."""
     truths = {}

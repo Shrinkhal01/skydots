@@ -46,7 +46,9 @@ SkyDots answers one question with measured numbers:
 3. **Measure "easy objects" after every run** (32 pixels or more, not hidden, alone). Before training the small model finds 71% of them.
 4. **Leave the removal of doubles alone.** A perfect one would win 0.1 points.
 
-Still open: **where to train** (the training photos are 1.5 GB, and a GPU is needed).
+5. **Leave out 297 training photos** that show the same place as a validation photo.
+
+Training runs on the college server with NVIDIA H200 GPUs: `scripts/train_on_server.sh`.
 
 ## Rules for the experiment
 
@@ -95,6 +97,11 @@ Labels are 0..5 = person, bicycle, car, motorcycle, bus, truck (`skydots/classes
 | `scripts/06_zoom.py` | scores enlarged tiles, by size in the photo and as the network sees it |
 | `scripts/07_pictures.py` | sheets of errors, they stay on your computer |
 | `scripts/08_figures.py` | the two charts of phase 2 |
+| `skydots/crops.py` | `make_crops(image, truth, size, looks, rare_first, rng)` -> list of (picture, boxes, labels) |
+| `skydots/network.py` | `build(name, weights)`; `compute_loss(model, images, targets)`; `TorchDetector`; `export_onnx(...)` |
+| `scripts/09_train.py` | trains and scores one run |
+| `scripts/10_compare.py` | compares all runs, writes `results/phase3.md` |
+| `scripts/train_on_server.sh` | the whole phase 3 with one command |
 
 ## Code style (the owner learns from this code)
 

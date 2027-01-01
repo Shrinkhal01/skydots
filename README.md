@@ -75,6 +75,8 @@ photo --+--> whole photo, made smaller ------> YOLOX --+
 | `skydots/score.py` | average precision, recall by size, bootstrap confidence intervals |
 | `skydots/detector.py` | runs YOLOX with ONNX Runtime |
 | `skydots/visdrone.py` | reads the dataset |
+| `skydots/crops.py` | cuts the training pictures (phase 3) |
+| `skydots/network.py` | the trainable network, the only file that needs PyTorch (phase 3) |
 | `scripts/` | download, run, report, and checks against the official COCO and TIDE tools |
 
 ## Limits
@@ -85,9 +87,18 @@ photo --+--> whole photo, made smaller ------> YOLOX --+
 - Times are from a cloud server (Intel Xeon, 1 thread), not yet from a small device.
 - It counts objects. It must not be used to follow people.
 
+## Versions
+
+Every finished phase is a version that never changes. Click one to see the project as it was then.
+
+| Version | Phase | Main result |
+|---|---|---|
+| [v1.0](https://github.com/Shrinkhal01/skydots/tree/v1.0) | 1. Baseline | tiles lift AP50 from 6.5 to 18.9 |
+| [v2.0](https://github.com/Shrinkhal01/skydots/tree/v2.0) | 2. Why it fails | two walls for tiny objects, 2x tiles reach 22.1 |
+
 ## Plan
 
-1. **Baseline (done)** 2. **Why it fails (done)** 3. Train 4. Shrink to INT8 5. Serve on Linux 6. Final test and demo. Details: [docs/DESIGN.md](docs/DESIGN.md)
+1. **Baseline (done)** 2. **Why it fails (done)** 3. Train ([ready to start](docs/PHASE_3.md)) 4. Shrink to INT8 5. Serve on Linux 6. Final test and demo. Details: [docs/DESIGN.md](docs/DESIGN.md)
 
 ## Credits
 
