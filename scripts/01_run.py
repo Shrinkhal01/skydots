@@ -35,6 +35,7 @@ def read_arguments():
     parser.add_argument("--model", choices=["nano", "s"], required=True)
     parser.add_argument("--mode", choices=["one", "sliced"], required=True)
     parser.add_argument("--resize", choices=["linear", "area"], default="linear")
+    parser.add_argument("--zoom", type=int, default=1, help="2 cuts tiles of half the size and enlarges them")
     parser.add_argument("--photos", required=True, help="dataset folder that contains images/")
     parser.add_argument("--models", required=True, help="folder with the yolox_*.onnx files")
     parser.add_argument("--limit", type=int, help="use only the first N photos")
@@ -50,7 +51,7 @@ def read_photo(path):
     return image
 
 
-def run_one_photo(detector, image, mode):
+def run_one_photo(detector, image, mode, zoom):
     """Return raw detections, number of tiles and milliseconds for one photo."""
     start = time.perf_counter()
     if mode == "one":
@@ -58,7 +59,7 @@ def run_one_photo(detector, image, mode):
         from_tiles = nothing_found()
         tile_count = 0
     else:
-        whole, from_tiles, tile_count = look_twice(detector, image, SCORE_LIMIT)
+        whole, from_tiles, tile_count = look_twice(detector, image, SCORE_LIMIT, zoom=zoom)
         join_trusted(whole, from_tiles)  # joining belongs to the measured time
     milliseconds = (time.perf_counter() - start) * 1000
     return with_source(whole, from_tiles), tile_count, milliseconds
@@ -83,12 +84,12 @@ def with_source(whole, from_tiles):
     }
 
 
-def run_all(detector, paths, mode):
+def run_all(detector, paths, mode, zoom):
     """Run over all photos and collect the results in lists."""
     results = {"found": [], "tile_counts": [], "milliseconds": []}
     for number, path in enumerate(paths, start=1):
         image = read_photo(path)
-        found, tile_count, milliseconds = run_one_photo(detector, image, mode)
+        found, tile_count, milliseconds = run_one_photo(detector, image, mode, zoom)
         results["found"].append(found)
         results["tile_counts"].append(tile_count)
         results["milliseconds"].append(milliseconds)
@@ -133,6 +134,7 @@ def describe_run(arguments, detector, paths, results):
         "model": arguments.model,
         "mode": arguments.mode,
         "resize": arguments.resize,
+        "zoom": arguments.zoom,
         "limit": arguments.limit,
         "photo_count": len(paths),
         "input_size": detector.input_size,
@@ -162,11 +164,13 @@ def main():
     for _ in range(WARM_UP_RUNS):
         detector.detect(first_photo, SCORE_LIMIT)
 
-    results = run_all(detector, paths, arguments.mode)
+    results = run_all(detector, paths, arguments.mode, arguments.zoom)
 
     out = Path(arguments.out)
     out.mkdir(parents=True, exist_ok=True)
     name = f"{arguments.model}_{arguments.mode}_{arguments.resize}"
+    if arguments.zoom > 1:
+        name += f"_zoom{arguments.zoom}"
     save_detections(out / f"{name}.npz", paths, results)
     description = describe_run(arguments, detector, paths, results)
     (out / f"{name}.json").write_text(json.dumps(description, indent=2) + "\n")

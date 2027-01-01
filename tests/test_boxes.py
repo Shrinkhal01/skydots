@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from skydots.boxes import inside_share, iou_matrix, nms
+from skydots.boxes import inside_share, iou_matrix, nms, sizes
 
 NO_BOXES = np.zeros((0, 4), dtype=np.float32)
 
@@ -74,3 +74,8 @@ def test_nms_with_zero_boxes():
     kept = nms(NO_BOXES, np.zeros(0), np.zeros(0, dtype=np.int64), 0.5)
     assert kept.shape == (0,)
     assert kept.dtype == np.int64
+
+
+def test_size_is_the_side_of_a_square_with_the_same_area():
+    assert sizes([[0, 0, 4, 9], [10, 10, 15, 15]]).tolist() == [6.0, 5.0]
+    assert sizes(NO_BOXES).tolist() == []

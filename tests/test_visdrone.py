@@ -33,6 +33,13 @@ def test_objects_become_corner_boxes_with_our_labels(tmp_path):
     assert truth["labels"].tolist() == [0, 2]
 
 
+def test_the_occlusion_mark_is_kept_for_each_object(tmp_path):
+    make_dataset(tmp_path)
+    truths = load_truth(tmp_path)
+    assert truths["a"]["occlusion"].tolist() == [0, 1]
+    assert truths["b"]["occlusion"].tolist() == []
+
+
 def test_regions_unknown_classes_and_score_zero_are_ignored(tmp_path):
     make_dataset(tmp_path)
     truth = read_annotation(tmp_path / "annotations" / "a.txt")

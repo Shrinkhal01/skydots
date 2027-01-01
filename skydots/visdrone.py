@@ -24,11 +24,12 @@ def read_annotation(path):
     """Read one annotation file into a truth dict."""
     boxes = []
     labels = []
+    occlusion = []
     ignore = []
     for line in Path(path).read_text().splitlines():
         if line.strip() == "":
             continue
-        box, score, category = read_line(line)
+        box, score, category, hidden = read_line(line)
         if not has_area(box):
             continue
         if score == 0 or category not in FROM_VISDRONE:
@@ -36,19 +37,24 @@ def read_annotation(path):
         else:
             boxes.append(box)
             labels.append(FROM_VISDRONE[category])
+            occlusion.append(hidden)
     return {
         "boxes": to_box_array(boxes),
         "labels": np.array(labels, dtype=np.int64),
+        "occlusion": np.array(occlusion, dtype=np.int64),
         "ignore": to_box_array(ignore),
     }
 
 
 def read_line(line):
-    """Turn "x,y,w,h,score,category,..." into a corner box, a score and a category."""
+    """Turn "x,y,w,h,score,category,cut,hidden" into a corner box, score, category and hidden mark.
+
+    The hidden mark is 0 (nothing hidden), 1 (up to half) or 2 (more than half).
+    """
     values = line.split(",")
-    x, y, width, height, score, category = [int(value) for value in values[:6]]
+    x, y, width, height, score, category, _, hidden = [int(value) for value in values[:8]]
     box = [x, y, x + width, y + height]
-    return box, score, category
+    return box, score, category, hidden
 
 
 def has_area(box):

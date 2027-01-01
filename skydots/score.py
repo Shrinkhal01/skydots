@@ -6,7 +6,7 @@
 
 import numpy as np
 
-from skydots.boxes import inside_share, iou_matrix
+from skydots.boxes import inside_share, iou_matrix, sizes
 from skydots.classes import CLASS_NAMES
 
 IOU_LIMITS = [0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95]
@@ -166,20 +166,18 @@ def _number_or_none(value):
 
 def _recall_by_size(dets, truths, score_limit):
     """Which part of the objects of each size was found, at IoU 0.5, all classes together."""
-    sizes = [np.zeros(0)]
+    object_sizes = [np.zeros(0)]
     found = [np.zeros(0, dtype=bool)]
     for det, truth in zip(dets, truths):
         match = match_photo(_above_score(det, score_limit), truth, 0.5)
-        width = truth["boxes"][:, 2] - truth["boxes"][:, 0]
-        height = truth["boxes"][:, 3] - truth["boxes"][:, 1]
-        sizes.append(np.sqrt(width * height))
+        object_sizes.append(sizes(truth["boxes"]))
         found.append(match["truth_found"])
-    sizes = np.concatenate(sizes)
+    object_sizes = np.concatenate(object_sizes)
     found = np.concatenate(found)
 
     result = {}
     for name, smallest, too_large in SIZE_BUCKETS:
-        in_bucket = (sizes >= smallest) & (sizes < too_large)
+        in_bucket = (object_sizes >= smallest) & (object_sizes < too_large)
         truth_count = int(in_bucket.sum())
         found_count = int(found[in_bucket].sum())
         recall = found_count / truth_count if truth_count > 0 else None
@@ -218,10 +216,12 @@ def bootstrap_ci(dets, truths, iou_limit=0.5, rounds=1000, seed=0):
     }
 
 
-def paired_bootstrap(dets_a, dets_b, truths, iou_limit=0.5, rounds=1000, seed=0):
+def paired_bootstrap(dets_a, dets_b, truths, iou_limit=0.5, rounds=1000, seed=0, truths_b=None):
     """Mean AP of b minus mean AP of a, with its 95% interval, on the same drawn photos."""
+    if truths_b is None:
+        truths_b = truths
     dets_a, truths_a = _same_photos(dets_a, truths)
-    dets_b, truths_b = _same_photos(dets_b, truths)
+    dets_b, truths_b = _same_photos(dets_b, truths_b)
     tables_a = _match_all(dets_a, truths_a, iou_limit)
     tables_b = _match_all(dets_b, truths_b, iou_limit)
     rng = np.random.default_rng(seed)
@@ -234,6 +234,24 @@ def paired_bootstrap(dets_a, dets_b, truths, iou_limit=0.5, rounds=1000, seed=0)
     difference = _mean_ap(tables_b, each_photo_once) - _mean_ap(tables_a, each_photo_once)
     low, high = np.nanpercentile(differences, [2.5, 97.5])
     return {"difference": float(difference), "low": float(low), "high": float(high)}
+
+
+def bootstrap_mean(values, photo, photo_count, rounds=1000, seed=0):
+    """Mean of one value per object, with its 95% interval. Draws photos, not objects."""
+    if len(values) == 0:
+        return {"value": None, "low": None, "high": None}
+    values = np.asarray(values, dtype=np.float64)
+    sum_per_photo = np.bincount(photo, weights=values, minlength=photo_count)
+    objects_per_photo = np.bincount(photo, minlength=photo_count)
+    rng = np.random.default_rng(seed)
+    means = []
+    for _ in range(rounds):
+        repeats = _draw_photos(rng, photo_count)
+        object_count = (repeats * objects_per_photo).sum()
+        if object_count > 0:
+            means.append((repeats * sum_per_photo).sum() / object_count)
+    low, high = np.percentile(means, [2.5, 97.5])
+    return {"value": float(values.mean()), "low": float(low), "high": float(high)}
 
 
 def _draw_photos(rng, photo_count):

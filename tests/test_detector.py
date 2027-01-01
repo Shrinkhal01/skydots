@@ -10,8 +10,10 @@ import pytest
 from skydots.boxes import iou_matrix
 from skydots.detector import Detector, clip_to_photo, decode, letterbox, make_grid, pick
 
-MODEL = Path("/home/claude/data/yolox_nano.onnx")
-FIXTURE = Path("/home/claude/shrinkhal-portfolio-base/tests/fixtures/darkroom")
+ROOT = Path(__file__).resolve().parent.parent
+MODEL = ROOT / "models/yolox_nano.onnx"  # from scripts/get_data.sh
+# The reference photo lives in another repository, next to this one.
+FIXTURE = ROOT.parent / "shrinkhal-portfolio-base/tests/fixtures/darkroom"
 
 needs_model = pytest.mark.skipif(not MODEL.exists(), reason="the model file is missing")
 needs_fixture = pytest.mark.skipif(not FIXTURE.exists(), reason="the reference photo is missing")
